@@ -2,7 +2,7 @@
 
 **Trek:** 1 — Payments & Remittances (Rise In x Stellar, Build Your Bridge)
 **Tim:** xthethemit (solo)
-**Status:** prep 6 Des 2026 — kontrak escrow + pipeline testnet siap; frontend dibangun 14–17 Des.
+**Status:** prep 6 Des 2026 — kontrak escrow **v2** + pipeline testnet siap (token sungguhan sudah mengalir di testnet, lihat bawah); frontend dibangun 14–17 Des.
 
 ## Masalah
 
@@ -34,7 +34,8 @@ kirim/
 
 | Fungsi | Siapa | Efek |
 |---|---|---|
-| `deposit(sender, receiver, amount, idr_rate) -> u64` | pengirim | Buat escrow `Active`, kembalikan id |
+| `init(admin, token)` | deployer, sekali | Simpan admin + alamat token (SAC) |
+| `deposit(sender, receiver, amount, idr_rate) -> u64` | pengirim | Tarik token ke kontrak, buat escrow `Active`, kembalikan id |
 | `release(id)` | penerima | `Active` → `Released` (dana lepas) |
 | `cancel(id)` | pengirim | `Active` → `Cancelled` (dana kembali) |
 | `get(id) -> Escrow` | siapa saja | Baca satu escrow |
@@ -48,9 +49,17 @@ Setiap perubahan status menuntut otorisasi alamat yang tercatat
 (`require_auth`) — pengirim tidak bisa merilis, penerima tidak bisa
 membatalkan, dan escrow yang sudah rilis/batal tidak bisa diubah lagi.
 
-**Catatan kejujuran:** pada tahap prep ini kontrak menyimpan pencatatan
-escrow di storage-nya sendiri. Pemindahan USDC sungguhan lewat Stellar
-Asset Contract (token USDC testnet) disambungkan pada tahap bangun 10–13 Des.
+**Catatan kejujuran (diperbarui 6 Des 2026 malam):** kontrak **v2** sudah
+memindahkan token sungguhan lewat Stellar Asset Contract — `deposit`
+menarik token dari pengirim, `release` melepas ke penerima, `cancel`
+mengembalikan ke pengirim. Siklus hidup terverifikasi di testnet dengan
+aset uji KUSD (kontrak v2 `CB4E34S3KBOEQR67Z4AIUTT7G3R3OWWNPYEIYYJ2KGYACLAGPXSBL6QY`:
+escrow 0 deposit → release, escrow 1 deposit → cancel, saldo tercek
+di tiap langkah). Alamat token disimpan lewat `init(admin, token)` sekali
+saat deploy; ganti aset = deploy ulang dengan alamat token berbeda.
+USDC testnet dipakai bila terperoleh (Circle faucet, 10 Des) — tanpa ubah
+logika. v1 tanpa transfer token tetap hidup di testnet sebagai bukti prep
+(`CCIB3AUESQGOVZKD3CZGRGJ6OEWIARHHAOWYZPHFWFYDBX2T3S5TZYBK`).
 
 ## Alat Stellar yang dipakai
 
@@ -66,29 +75,42 @@ Soroban CLI 30.x (`soroban --version`).
 
 ```sh
 # 1. Tes unit (semua fungsi + jalur gagal)
-cargo test
+cargo test --release
 
 # 2. Build WASM kontrak
-soroban contract build
+stellar contract build
 
 # 3. Deploy ke testnet (identitas testnet, lihat PREP-2026-12-06.md)
-soroban keys generate kirim-test --network testnet
-soroban keys fund kirim-test --network testnet
-soroban contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/escrow.wasm \
+stellar keys generate kirim-test --network testnet
+stellar keys fund kirim-test --network testnet
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/escrow.wasm \
   --source kirim-test --network testnet
 
+# 3b. Deploy SAC aset bila belum pernah dipakai kontrak mana pun
+# (wajib — SAC yang belum di-deploy memberi "Contract not found" /
+# "MissingValue" saat dipanggil; lihat V2-2026-12-06.md)
+stellar contract asset deploy \
+  --source kirim-test --network testnet \
+  --asset KUSD:<ISSUER>
+
+# 3c. Init kontrak v2 sekali (admin + alamat token SAC)
+stellar contract invoke --id <CONTRACT_ID> --source kirim-test \
+  --network testnet -- init \
+  --admin <ALAMAT_ADMIN> --token <ALAMAT_SAC>
+
 # 4. Coba deposit di testnet
-soroban contract invoke --id <CONTRACT_ID> --source kirim-test \
+stellar contract invoke --id <CONTRACT_ID> --source kirim-test \
   --network testnet -- deposit \
   --sender <ALAMAT_PENGIRIM> --receiver <ALAMAT_PENERIMA> \
-  --amount 50000000 --idr_rate 16500
+  --amount 50000000 --idr-rate 16500
 ```
 
 ## Rencana bangun 8–20 Des
 
 - 8–9 Des: setup (selesai di prep 6 Des) + repo tertaut di Passport
-- 10–13 Des: sambung token USDC testnet ke escrow + tes
+- 10–13 Des: integrasi token selesai dimajukan 6 Des (kontrak v2 + siklus
+  live KUSD) — sisa: coba USDC testnet bila terperoleh, tanpa ubah logika
 - 14–17 Des: frontend demo (kirim → status → terima)
 - 18 Des: demo end-to-end di testnet + video demo
 - 19 Des: isi Submission Draft
