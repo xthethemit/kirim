@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirim — Remitansi mini di Stellar (Testnet)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: 4px; }
+  .sub { opacity: .75; margin-top: 4px; }
+  .badge { display: inline-block; font-size: .8rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #f59e0b33; border: 1px solid #f59e0b; }
+  code { font-size: .85em; word-break: break-all; }
+  .card { border: 1px solid #8884; border-radius: 12px; padding: 16px; margin-top: 12px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; border: 1px solid #8888; border-radius: 8px; background: inherit; color: inherit; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 180px; }
+  button { padding: 10px 18px; font-size: 1rem; border-radius: 8px; border: 1px solid #8888; cursor: pointer; background: #2563eb; color: #fff; }
+  button.secondary { background: transparent; color: inherit; }
+  button.danger { background: #dc2626; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .estimate { font-size: 1.25rem; font-weight: 700; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #8883; vertical-align: top; }
+  td.addr { font-family: ui-monospace, monospace; font-size: .8rem; word-break: break-all; }
+  .status { font-weight: 700; }
+  .status.Active { color: #16a34a; }
+  .status.Released { color: #2563eb; }
+  .status.Cancelled { color: #dc2626; }
+  #log { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .85rem; background: #8881; border-radius: 8px; padding: 12px; margin-top: 12px; max-height: 260px; overflow: auto; }
+  .hidden { display: none; }
+  .hint { font-size: .9rem; opacity: .8; }
+  pre { white-space: pre-wrap; word-break: break-all; background: #8881; padding: 12px; border-radius: 8px; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Kirim ✈️ Remitansi mini di Stellar</h1>
+<p class="sub">Kirim KUSD (testnet) ke Indonesia — dana dikunci di kontrak escrow Soroban, lepas saat penerima mengonfirmasi. <span class="badge">STELLAR TESTNET</span></p>
+<p class="hint">Kontrak escrow v2: <code id="contract-id"></code><br>
+Aset demo: KUSD <code>GCXOUJLGZ2TBWTYLQEL3JY5UP7LTANJ4YUCOQ2SEWUC47T4WMC3XNRP6</code> (7 desimal) · RPC: <code>https://soroban-testnet.stellar.org</code></p>
+
+<h2>Dompet</h2>
+<div class="card">
+  <div id="wallet-status">Belum terhubung.</div>
+  <div id="wallet-balance" class="hint"></div>
+  <p style="margin-top:12px">
+    <button id="btn-connect">Hubungkan Freighter</button>
+    <button id="btn-refresh" class="secondary">Muat ulang daftar escrow</button>
+  </p>
+  <p class="hint">Transaksi ditandatangani di browser lewat ekstensi Freighter. Halaman ini tidak pernah meminta atau menyimpan kunci rahasia.</p>
+</div>
+
+<h2>1 · Kirim</h2>
+<div class="card">
+  <form id="form-kirim">
+    <label for="receiver">Alamat penerima (Stellar, diawali G…)</label>
+    <input id="receiver" type="text" placeholder="G…" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <div>
+        <label for="amount">Jumlah (KUSD)</label>
+        <input id="amount" type="number" min="0" step="0.0000001" placeholder="5" value="5">
+      </div>
+      <div>
+        <label for="rate">Kurs IDR per 1 KUSD (snapshot saat deposit)</label>
+        <input id="rate" type="number" min="1" step="1" placeholder="16500" value="16500">
+      </div>
+    </div>
+    <p class="estimate">Penerima menerima ≈ <span id="estimate">Rp 82.500</span></p>
+    <p class="hint">Perkiraan = jumlah × kurs. Kurs dicatat sebagai snapshot di kontrak saat deposit; nilai IDR akhir dihitung kontrak (<code>idr_value</code>).</p>
+    <button type="submit" id="btn-deposit">Kirim &amp; kunci di escrow</button>
+  </form>
+</div>
+
+<h2>2 · Status escrow</h2>
+<div class="card">
+  <p class="hint">Dibaca langsung dari kontrak testnet (<code>get</code> per id, mulai dari 0 sampai tidak ditemukan).</p>
+  <div id="escrow-list"><p class="hint">Memuat…</p></div>
+</div>
+
+<h2>3 · Terima / Batal</h2>
+<div class="card">
+  <p class="hint">Tombol <b>Terima</b> muncul untuk penerima escrow yang masih Active (memanggil <code>release</code>). Tombol <b>Batal</b> muncul untuk pengirimnya (memanggil <code>cancel</code>, dana kembali ke pengirim). Hubungkan Freighter dengan akun yang sesuai.</p>
+</div>
+
+<div id="cli-panel" class="hidden">
+  <h2>Fallback CLI (tanpa Freighter)</h2>
+  <div class="card">
+    <p>Freighter tidak terdeteksi di browser ini. Pakai Stellar CLI 30.0.1 (<code>~/.cargo/bin/stellar</code>) dengan identitas testnet yang sudah didanai dan memegang KUSD. Jumlah dalam stroop (1 KUSD = 10.000.000).</p>
+    <pre id="cli-commands"></pre>
+    <p class="hint">Ganti <code>&lt;IDENTITAS&gt;</code>, <code>&lt;ALAMAT_PENERIMA&gt;</code>, <code>&lt;JUMLAH_STROOP&gt;</code>, dan <code>&lt;KURS&gt;</code> sesuai kebutuhan. Lihat status sesudahnya dengan memuat ulang daftar escrow di atas.</p>
+  </div>
+</div>
+
+<h2>Log</h2>
+<div id="log" aria-live="polite"></div>
+
+<script src="./vendor/stellar-sdk.min.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

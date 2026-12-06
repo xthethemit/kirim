@@ -2,7 +2,7 @@
 
 **Trek:** 1 — Payments & Remittances (Rise In x Stellar, Build Your Bridge)
 **Tim:** xthethemit (solo)
-**Status:** prep 6 Des 2026 — kontrak escrow **v2** + pipeline testnet siap (token sungguhan sudah mengalir di testnet, lihat bawah); frontend dibangun 14–17 Des.
+**Status:** prep 6 Des 2026 — kontrak escrow **v2** + pipeline testnet siap (token sungguhan sudah mengalir di testnet, lihat bawah); frontend demo dibangun 6 Des 2026 (uji baca RPC lolos; transaksi Freighter belum diuji — demo end-to-end 18 Des).
 
 ## Masalah
 
@@ -26,7 +26,7 @@ Untuk pekerja migran Indonesia, selisih beberapa persen saja berarti besar.
 kirim/
 ├── contracts/escrow/        # Kontrak Soroban (Rust)
 │   └── src/lib.rs           # deposit / release / cancel / get / idr_value
-├── frontend/                # Dibangun 14–17 Des (lihat frontend/PLAN.md)
+├── frontend/                # Demo 6 Des 2026 — halaman statis + Freighter (lihat frontend/PLAN.md)
 └── Cargo.toml               # Workspace
 ```
 
