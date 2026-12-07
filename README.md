@@ -2,7 +2,7 @@
 
 **Trek:** 1 — Payments & Remittances (Rise In x Stellar, Build Your Bridge)
 **Tim:** xthethemit (solo)
-**Status:** prep 6 Des 2026 — kontrak escrow **v2** + pipeline testnet siap (token sungguhan sudah mengalir di testnet, lihat bawah); frontend demo dibangun 6 Des 2026 (uji baca RPC lolos; transaksi Freighter belum diuji — demo end-to-end 18 Des).
+**Status:** bangun selesai dimajukan 6 Des 2026 — kontrak escrow **v2** + frontend demo + transaksi Freighter (deposit/release/cancel) **terverifikasi live di testnet** (lihat bawah). Demo memakai aset uji KUSD — klaim USDC Circle 2x tidak pernah mendarat, utas faucet ditutup 8 Des 2026. Jendela bangun resmi: 8–20 Des 2026; submit 20 Des.
 
 ## Masalah
 
@@ -57,8 +57,12 @@ aset uji KUSD (kontrak v2 `CB4E34S3KBOEQR67Z4AIUTT7G3R3OWWNPYEIYYJ2KGYACLAGPXSBL
 escrow 0 deposit → release, escrow 1 deposit → cancel, saldo tercek
 di tiap langkah). Alamat token disimpan lewat `init(admin, token)` sekali
 saat deploy; ganti aset = deploy ulang dengan alamat token berbeda.
-USDC testnet dipakai bila terperoleh (Circle faucet, 10 Des) — tanpa ubah
-logika. v1 tanpa transfer token tetap hidup di testnet sebagai bukti prep
+USDC testnet bisa dipakai bila terperoleh di kemudian hari — tanpa ubah
+logika (ganti alamat token di `init`). Demo memakai aset uji KUSD
+(`KUSD:GCXOUJLGZ2TBWTYLQEL3JY5UP7LTANJ4YUCOQ2SEWUC47T4WMC3XNRP6`):
+klaim 20 USDC dari faucet Circle 2x (6 Des, "Tokens sent") tidak pernah
+mendarat di chain sesudah ±25 jam — utas faucet ditutup 8 Des 2026.
+v1 tanpa transfer token tetap hidup di testnet sebagai bukti prep
 (`CCIB3AUESQGOVZKD3CZGRGJ6OEWIARHHAOWYZPHFWFYDBX2T3S5TZYBK`).
 
 ## Alat Stellar yang dipakai
@@ -106,12 +110,14 @@ stellar contract invoke --id <CONTRACT_ID> --source kirim-test \
   --amount 50000000 --idr-rate 16500
 ```
 
-## Rencana bangun 8–20 Des
+## Rencana bangun 8–20 Des (aktual vs rencana)
 
-- 8–9 Des: setup (selesai di prep 6 Des) + repo tertaut di Passport
-- 10–13 Des: integrasi token selesai dimajukan 6 Des (kontrak v2 + siklus
-  live KUSD) — sisa: coba USDC testnet bila terperoleh, tanpa ubah logika
-- 14–17 Des: frontend demo (kirim → status → terima)
-- 18 Des: demo end-to-end di testnet + video demo
+- 8–9 Des: setup — selesai di prep 6 Des (dimajukan)
+- 10–13 Des: integrasi token — selesai 6 Des (kontrak v2 + siklus live KUSD)
+- 14–17 Des: frontend demo — selesai 6 Des (halaman statis + Freighter;
+  deposit/release/cancel via halaman terverifikasi live 6 Des malam:
+  escrow 2 deposit → release, escrow 3 deposit → cancel, saldo tercek)
+- 18 Des: video demo direkam
 - 19 Des: isi Submission Draft
 - 20 Des: submit pagi
+- Repo tertaut di Stellar Passport — sebelum 20 Des (butuh ketukan pemilik di HP, Passport passkey-only)

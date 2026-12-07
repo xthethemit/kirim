@@ -131,6 +131,10 @@
   }
 
   // ---- Tulis kontrak (butuh Freighter) ----
+  // Freighter 5.x TIDAK lagi menyuntikkan window.freighter ke halaman:
+  // halaman memakai pustaka @stellar/freighter-api (vendor/freighter-api.min.js,
+  // UMD global window.freighterApi) yang berbicara ke ekstensi lewat
+  // postMessage. Cabang window.freighter dipertahankan untuk Freighter lama.
   function freighter() {
     if (window.freighterApi) return window.freighterApi;
     if (window.freighter) return window.freighter;
@@ -172,7 +176,11 @@
     var signed = await api.signTransaction(prepared.toXDR(), {
       networkPassphrase: NETWORK_PASSPHRASE,
     });
+    if (signed && signed.error) {
+      throw new Error('Freighter menolak/membatalkan tanda tangan: ' + (signed.error.message || JSON.stringify(signed.error)));
+    }
     var signedXdr = typeof signed === 'string' ? signed : signed.signedTxXdr;
+    if (!signedXdr) throw new Error('Freighter tidak mengembalikan transaksi bertanda tangan.');
     return StellarSdk.TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
   }
 
@@ -253,7 +261,24 @@
     var api = freighter();
     if (!api) { showCliFallback(); alert('Freighter tidak terdeteksi. Lihat instruksi CLI di bawah.'); return; }
     try {
-      var pubkey = await api.getPublicKey();
+      var pubkey;
+      if (api.requestAccess) {
+        // @stellar/freighter-api v6: requestAccess() -> { address, error? }
+        // (juga memunculkan prompt izin Freighter bila situs belum diizinkan).
+        var res = await api.requestAccess();
+        if (res && res.error) throw new Error(res.error.message || JSON.stringify(res.error));
+        pubkey = res && res.address;
+      } else if (api.getPublicKey) {
+        // Freighter lama (window.freighter): getPublicKey() mengembalikan string.
+        pubkey = await api.getPublicKey();
+      } else if (api.getAddress) {
+        var res2 = await api.getAddress();
+        if (res2 && res2.error) throw new Error(res2.error.message || JSON.stringify(res2.error));
+        pubkey = res2 && res2.address;
+      } else {
+        throw new Error('API Freighter tidak menyediakan requestAccess/getPublicKey.');
+      }
+      if (!pubkey) throw new Error('Freighter tidak mengembalikan alamat akun.');
       connectedAccount = pubkey;
       $('wallet-status').textContent = 'Terhubung: ' + pubkey;
       log('Freighter terhubung: ' + pubkey);
@@ -298,7 +323,19 @@
   $('btn-refresh').addEventListener('click', loadEscrows);
   $('amount').addEventListener('input', updateEstimate);
   $('rate').addEventListener('input', updateEstimate);
-  if (!freighter()) showCliFallback();
+  // Deteksi Freighter lewat pustaka (isConnected, timeout 2 dtk bila ekstensi
+  // tidak ada) — bukan lewat ada/tidaknya global, karena pustaka selalu ada
+  // sesudah dimuat walau ekstensinya tidak terpasang.
+  (function detectFreighter() {
+    var api = freighter();
+    if (!api) { showCliFallback(); return; }
+    if (typeof api.isConnected === 'function') {
+      api.isConnected().then(function (r) {
+        if (!r || !r.isConnected) showCliFallback();
+        else log('Freighter terdeteksi (ekstensi terhubung).');
+      }).catch(function () { showCliFallback(); });
+    }
+  })();
   updateEstimate();
   loadEscrows().catch(function (e) { log('Gagal memuat escrow: ' + e.message); });
 })();
